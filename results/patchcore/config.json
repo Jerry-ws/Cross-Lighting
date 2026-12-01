@@ -1,0 +1,18 @@
+{
+  "categories": [
+    "can",
+    "sheet_metal",
+    "vial"
+  ],
+  "variants": [
+    "raw"
+  ],
+  "weights": "weights/wide_resnet50_2_imagenet1k_v2.pth",
+  "size": 512,
+  "preserve_aspect": true,
+  "candidates_per_image": 32,
+  "bank_size": 2048,
+  "seed": 42,
+  "out": "results/patchcore",
+  "device": "cuda"
+}

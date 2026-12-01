@@ -1,0 +1,204 @@
+[
+  {
+    "category": "can",
+    "adapt_ids": [
+      "004",
+      "005",
+      "012"
+    ],
+    "adapt_paths": [
+      "can\\test_public\\good\\004_overexposed.png",
+      "can\\test_public\\good\\004_regular.png",
+      "can\\test_public\\good\\004_shift_1.png",
+      "can\\test_public\\good\\004_shift_2.png",
+      "can\\test_public\\good\\004_shift_3.png",
+      "can\\test_public\\good\\004_underexposed.png",
+      "can\\test_public\\good\\005_overexposed.png",
+      "can\\test_public\\good\\005_regular.png",
+      "can\\test_public\\good\\005_shift_1.png",
+      "can\\test_public\\good\\005_shift_2.png",
+      "can\\test_public\\good\\005_shift_3.png",
+      "can\\test_public\\good\\005_underexposed.png",
+      "can\\test_public\\bad\\004_overexposed.png",
+      "can\\test_public\\bad\\004_regular.png",
+      "can\\test_public\\bad\\004_shift_1.png",
+      "can\\test_public\\bad\\004_shift_2.png",
+      "can\\test_public\\bad\\004_shift_3.png",
+      "can\\test_public\\bad\\004_underexposed.png",
+      "can\\test_public\\bad\\005_overexposed.png",
+      "can\\test_public\\bad\\005_regular.png",
+      "can\\test_public\\bad\\005_shift_1.png",
+      "can\\test_public\\bad\\005_shift_2.png",
+      "can\\test_public\\bad\\005_shift_3.png",
+      "can\\test_public\\bad\\005_underexposed.png",
+      "can\\test_public\\bad\\012_overexposed.png",
+      "can\\test_public\\bad\\012_regular.png",
+      "can\\test_public\\bad\\012_shift_1.png",
+      "can\\test_public\\bad\\012_shift_2.png",
+      "can\\test_public\\bad\\012_shift_3.png",
+      "can\\test_public\\bad\\012_underexposed.png"
+    ],
+    "heldout_ids": [
+      "000",
+      "001",
+      "002",
+      "003",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010",
+      "011",
+      "013",
+      "014"
+    ],
+    "adapter_diagnostics": {
+      "seconds": 1.142437200061977,
+      "n_target_patches": 4096,
+      "n_kept_patches": 3277,
+      "trim_cutoff": 16.50339126586914,
+      "trace": [
+        {
+          "step": 0,
+          "loss": 0.14963886141777039,
+          "alignment": 0.14963886141777039
+        },
+        {
+          "step": 199,
+          "loss": 0.14535503089427948,
+          "alignment": 0.14240720868110657
+        }
+      ]
+    }
+  },
+  {
+    "category": "sheet_metal",
+    "adapt_ids": [
+      "004",
+      "005",
+      "012"
+    ],
+    "adapt_paths": [
+      "sheet_metal\\test_public\\bad\\004_overexposed.png",
+      "sheet_metal\\test_public\\bad\\004_regular.png",
+      "sheet_metal\\test_public\\bad\\004_shift_1.png",
+      "sheet_metal\\test_public\\bad\\004_shift_2.png",
+      "sheet_metal\\test_public\\bad\\004_shift_3.png",
+      "sheet_metal\\test_public\\bad\\004_underexposed.png",
+      "sheet_metal\\test_public\\bad\\005_overexposed.png",
+      "sheet_metal\\test_public\\bad\\005_regular.png",
+      "sheet_metal\\test_public\\bad\\005_shift_1.png",
+      "sheet_metal\\test_public\\bad\\005_shift_2.png",
+      "sheet_metal\\test_public\\bad\\005_shift_3.png",
+      "sheet_metal\\test_public\\bad\\005_underexposed.png",
+      "sheet_metal\\test_public\\bad\\012_overexposed.png",
+      "sheet_metal\\test_public\\bad\\012_regular.png",
+      "sheet_metal\\test_public\\bad\\012_shift_1.png",
+      "sheet_metal\\test_public\\bad\\012_shift_2.png",
+      "sheet_metal\\test_public\\bad\\012_shift_3.png",
+      "sheet_metal\\test_public\\bad\\012_underexposed.png"
+    ],
+    "heldout_ids": [
+      "000",
+      "001",
+      "002",
+      "003",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010",
+      "011",
+      "013",
+      "014"
+    ],
+    "adapter_diagnostics": {
+      "seconds": 1.2231253000209108,
+      "n_target_patches": 4096,
+      "n_kept_patches": 3277,
+      "trim_cutoff": 16.580020904541016,
+      "trace": [
+        {
+          "step": 0,
+          "loss": 0.07254442572593689,
+          "alignment": 0.07254442572593689
+        },
+        {
+          "step": 199,
+          "loss": 0.06789008527994156,
+          "alignment": 0.06716981530189514
+        }
+      ]
+    }
+  },
+  {
+    "category": "vial",
+    "adapt_ids": [
+      "004",
+      "005",
+      "012"
+    ],
+    "adapt_paths": [
+      "vial\\test_public\\good\\004_overexposed.png",
+      "vial\\test_public\\good\\004_regular.png",
+      "vial\\test_public\\good\\004_shift_1.png",
+      "vial\\test_public\\good\\004_shift_2.png",
+      "vial\\test_public\\good\\004_shift_3.png",
+      "vial\\test_public\\good\\004_shift_4.png",
+      "vial\\test_public\\good\\004_underexposed.png",
+      "vial\\test_public\\bad\\004_overexposed.png",
+      "vial\\test_public\\bad\\004_regular.png",
+      "vial\\test_public\\bad\\004_shift_1.png",
+      "vial\\test_public\\bad\\004_shift_2.png",
+      "vial\\test_public\\bad\\004_shift_3.png",
+      "vial\\test_public\\bad\\004_shift_4.png",
+      "vial\\test_public\\bad\\004_underexposed.png",
+      "vial\\test_public\\bad\\005_overexposed.png",
+      "vial\\test_public\\bad\\005_regular.png",
+      "vial\\test_public\\bad\\005_shift_1.png",
+      "vial\\test_public\\bad\\005_shift_2.png",
+      "vial\\test_public\\bad\\005_shift_3.png",
+      "vial\\test_public\\bad\\005_shift_4.png",
+      "vial\\test_public\\bad\\005_underexposed.png",
+      "vial\\test_public\\bad\\012_overexposed.png",
+      "vial\\test_public\\bad\\012_regular.png",
+      "vial\\test_public\\bad\\012_shift_1.png",
+      "vial\\test_public\\bad\\012_shift_2.png",
+      "vial\\test_public\\bad\\012_shift_3.png",
+      "vial\\test_public\\bad\\012_shift_4.png",
+      "vial\\test_public\\bad\\012_underexposed.png"
+    ],
+    "heldout_ids": [
+      "000",
+      "001",
+      "002",
+      "003",
+      "006",
+      "007",
+      "008",
+      "009",
+      "010",
+      "011",
+      "013",
+      "014"
+    ],
+    "adapter_diagnostics": {
+      "seconds": 2.1236831001006067,
+      "n_target_patches": 4096,
+      "n_kept_patches": 3277,
+      "trim_cutoff": 13.298898696899414,
+      "trace": [
+        {
+          "step": 0,
+          "loss": 0.18450458347797394,
+          "alignment": 0.18450458347797394
+        },
+        {
+          "step": 199,
+          "loss": 0.17493188381195068,
+          "alignment": 0.1689765751361847
+        }
+      ]
+    }
+  }
+]

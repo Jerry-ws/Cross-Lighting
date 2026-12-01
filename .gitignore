@@ -1,0 +1,11 @@
+data/
+weights/
+cache/
+__pycache__/
+*.py[cod]
+.venv/
+*.pt
+*.pth
+*.npz
+*.tar.gz
+results/*_new/

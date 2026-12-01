@@ -1,0 +1,19 @@
+{
+  "categories": [
+    "can",
+    "sheet_metal",
+    "vial"
+  ],
+  "repo": "weights/torchhub/hub/facebookresearch_dinov2_main",
+  "resolution": 518,
+  "candidates_per_image": 64,
+  "bank_size": 8192,
+  "seed": 42,
+  "sigmas": [
+    0,
+    2,
+    4
+  ],
+  "out": "results/dino",
+  "device": "cuda"
+}

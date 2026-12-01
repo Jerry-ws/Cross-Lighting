@@ -1,0 +1,115 @@
+{
+  "can": {
+    "train_good": 412,
+    "validation_good": 46,
+    "original_size": [
+      2232,
+      1024
+    ],
+    "public": {
+      "good": {
+        "total": 72,
+        "conditions": {
+          "overexposed": 12,
+          "regular": 12,
+          "shift_1": 12,
+          "shift_2": 12,
+          "shift_3": 12,
+          "underexposed": 12
+        },
+        "paired_ids": true
+      },
+      "bad": {
+        "total": 90,
+        "conditions": {
+          "overexposed": 15,
+          "regular": 15,
+          "shift_1": 15,
+          "shift_2": 15,
+          "shift_3": 15,
+          "underexposed": 15
+        },
+        "paired_ids": true,
+        "missing_masks": []
+      }
+    },
+    "private_count": 321,
+    "private_mixed_count": 321
+  },
+  "sheet_metal": {
+    "train_good": 137,
+    "validation_good": 19,
+    "original_size": [
+      4224,
+      1056
+    ],
+    "public": {
+      "good": {
+        "total": 24,
+        "conditions": {
+          "overexposed": 4,
+          "regular": 4,
+          "shift_1": 4,
+          "shift_2": 4,
+          "shift_3": 4,
+          "underexposed": 4
+        },
+        "paired_ids": true
+      },
+      "bad": {
+        "total": 90,
+        "conditions": {
+          "overexposed": 15,
+          "regular": 15,
+          "shift_1": 15,
+          "shift_2": 15,
+          "shift_3": 15,
+          "underexposed": 15
+        },
+        "paired_ids": true,
+        "missing_masks": []
+      }
+    },
+    "private_count": 142,
+    "private_mixed_count": 142
+  },
+  "vial": {
+    "train_good": 291,
+    "validation_good": 41,
+    "original_size": [
+      1400,
+      1900
+    ],
+    "public": {
+      "good": {
+        "total": 35,
+        "conditions": {
+          "overexposed": 5,
+          "regular": 5,
+          "shift_1": 5,
+          "shift_2": 5,
+          "shift_3": 5,
+          "shift_4": 5,
+          "underexposed": 5
+        },
+        "paired_ids": true
+      },
+      "bad": {
+        "total": 105,
+        "conditions": {
+          "overexposed": 15,
+          "regular": 15,
+          "shift_1": 15,
+          "shift_2": 15,
+          "shift_3": 15,
+          "shift_4": 15,
+          "underexposed": 15
+        },
+        "paired_ids": true,
+        "missing_masks": []
+      }
+    },
+    "private_count": 276,
+    "private_mixed_count": 276
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "branches": [
+    "aspect PatchCore h512",
+    "DINOv2 ViT-S/14 h518 sigma4"
+  ],
+  "normalization": "validation/good pixel median and q99.5-minus-median",
+  "fusion": "fixed equal weight plus predeclared max sensitivity and OR/AND alarms; no public-label tuning",
+  "device": "cuda"
+}
