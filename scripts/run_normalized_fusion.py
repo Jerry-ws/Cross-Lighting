@@ -7,6 +7,7 @@ public defect label, mask, or per-category weight selection is used.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import time
 from pathlib import Path
@@ -20,11 +21,6 @@ from scipy.ndimage import gaussian_filter
 from run_patchcore import (ROOT, DATA, DEVICE, Extractor, condition, infer as pc_infer,
                            metrics, paths, public_records, read_mask, seed_all)
 from run_anomalydino import DinoExtractor, infer as dino_infer
-
-PC_DIR = ROOT / "results/patchcore"
-DINO_DIR = ROOT / "results/dino"
-OUT = ROOT / "results/fusion"
-
 
 def resize_maps(maps, hw):
     x = torch.from_numpy(np.asarray(maps, dtype=np.float32))[:, None]
@@ -43,19 +39,19 @@ def normalize(maps, center, scale):
     return np.clip((maps - center) / scale, 0, 5)
 
 
-def run():
+def run(pc_dir: Path, dino_dir: Path, out: Path, pc_weights: Path, dino_repo: Path):
     seed_all(42)
-    OUT.mkdir(parents=True, exist_ok=True)
-    pc_extractor = Extractor(ROOT / "weights/wide_resnet50_2_imagenet1k_v2.pth", 512, seed=42)
-    dino_extractor = DinoExtractor(ROOT / "weights/torchhub/hub/facebookresearch_dinov2_main")
+    out.mkdir(parents=True, exist_ok=True)
+    pc_extractor = Extractor(pc_weights, 512, seed=42)
+    dino_extractor = DinoExtractor(dino_repo)
     rows, scores, costs, calibrations = [], [], [], []
-    pc_costs = pd.read_csv(PC_DIR / "costs.csv").set_index("category")
-    dino_costs = pd.read_csv(DINO_DIR / "costs.csv").set_index("category")
+    pc_costs = pd.read_csv(pc_dir / "costs.csv").set_index("category")
+    dino_costs = pd.read_csv(dino_dir / "costs.csv").set_index("category")
     for cat in ("can", "sheet_metal", "vial"):
-        pc_ckpt = torch.load(PC_DIR / f"{cat}_raw_bank.pt", map_location="cpu", weights_only=True)
+        pc_ckpt = torch.load(pc_dir / f"{cat}_raw_bank.pt", map_location="cpu", weights_only=True)
         pc_hw = tuple(pc_ckpt["size"])
         pc_bank = pc_ckpt["bank"].float().to(DEVICE)
-        dino_ckpt = torch.load(DINO_DIR / f"{cat}_memory.pt", map_location="cpu", weights_only=True)
+        dino_ckpt = torch.load(dino_dir / f"{cat}_memory.pt", map_location="cpu", weights_only=True)
         dino_hw = tuple(dino_ckpt["hw"])
         dino_memory = F.normalize(dino_ckpt["memory"].float().to(DEVICE), dim=1)
         validation = paths(cat, "validation")
@@ -78,8 +74,8 @@ def run():
         pc_alarm = float(np.quantile(pc_val_scores, .95))
         dino_alarm = float(np.quantile(dino_val_scores, .95))
 
-        pc_public = np.load(PC_DIR / f"{cat}_raw_public_maps.npz")["maps"].astype(np.float32)
-        dino_archive = np.load(DINO_DIR / f"{cat}_public_maps.npz")
+        pc_public = np.load(pc_dir / f"{cat}_raw_public_maps.npz")["maps"].astype(np.float32)
+        dino_archive = np.load(dino_dir / f"{cat}_public_maps.npz")
         dino_public = dino_archive["maps"].astype(np.float32)
         dino_public_scores = dino_archive["scores"].astype(np.float32)
         start = time.perf_counter()
@@ -105,7 +101,7 @@ def run():
             "alarm_and": (equal_fused, np.minimum(pc_public_scores / pc_alarm,
                                                    dino_public_scores / dino_alarm), 1.0),
         }
-        np.savez_compressed(OUT / f"{cat}_public_maps.npz",
+        np.savez_compressed(out / f"{cat}_public_maps.npz",
                             equal_maps=equal_fused.astype(np.float16),
                             max_maps=max_fused.astype(np.float16))
 
@@ -146,13 +142,13 @@ def run():
                              "dino_score_center": dino_score_center, "dino_score_scale": dino_score_scale,
                              "pc_alarm_val95": pc_alarm, "dino_alarm_val95": dino_alarm,
                              "weight_pc": .5, "weight_dino": .5, "dino_sigma": 4})
-        pd.DataFrame(rows).to_csv(OUT / "metrics.csv", index=False)
-        pd.DataFrame(scores).to_csv(OUT / "scores.csv", index=False)
-        pd.DataFrame(costs).to_csv(OUT / "costs.csv", index=False)
-        pd.DataFrame(calibrations).to_csv(OUT / "normal_calibration.csv", index=False)
+        pd.DataFrame(rows).to_csv(out / "metrics.csv", index=False)
+        pd.DataFrame(scores).to_csv(out / "scores.csv", index=False)
+        pd.DataFrame(costs).to_csv(out / "costs.csv", index=False)
+        pd.DataFrame(calibrations).to_csv(out / "normal_calibration.csv", index=False)
         changed = [r for r in rows if r["category"] == cat and r["group"] == "changed"]
         print(cat, {r["method"]: round(r["image_auroc"], 4) for r in changed}, flush=True)
-    (OUT / "config.json").write_text(json.dumps({
+    (out / "config.json").write_text(json.dumps({
         "branches": ["aspect PatchCore h512", "DINOv2 ViT-S/14 h518 sigma4"],
         "normalization": "validation/good pixel median and q99.5-minus-median",
         "fusion": "fixed equal weight plus predeclared max sensitivity and OR/AND alarms; no public-label tuning",
@@ -160,4 +156,13 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description="Fuse saved PatchCore and DINOv2 outputs.")
+    parser.add_argument("--pc-dir", type=Path, default=ROOT / "results/patchcore")
+    parser.add_argument("--dino-dir", type=Path, default=ROOT / "results/dino")
+    parser.add_argument("--out", type=Path, default=ROOT / "results/fusion_new")
+    parser.add_argument("--pc-weights", type=Path,
+                        default=ROOT / "weights/wide_resnet50_2_imagenet1k_v2.pth")
+    parser.add_argument("--dino-repo", type=Path,
+                        default=ROOT / "weights/torchhub/hub/facebookresearch_dinov2_main")
+    args = parser.parse_args()
+    run(args.pc_dir, args.dino_dir, args.out, args.pc_weights, args.dino_repo)

@@ -9,3 +9,16 @@ __pycache__/
 *.npz
 *.tar.gz
 results/*_new/
+.env
+.env.*
+!.env.example
+.claude/
+.codex/
+.vscode/
+.idea/
+.pytest_cache/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+*.log

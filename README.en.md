@@ -1,4 +1,4 @@
-# MVTec AD 2 — Can a defect detector handle new lighting?
+# MVTec AD 2 — Industrial anomaly detection under lighting shifts
 
 [繁體中文](README.md)
 
@@ -22,6 +22,8 @@ flowchart LR
 - **DINOv2 and fusion:** a second frozen ViT-S/14 branch scores patches. Both scores and maps are calibrated using only `validation/good` and then combined at fixed 0.5/0.5 weights. Public defect labels do not select per-category fusion weights.
 - **Data access:** `train/good` builds the normal bank; `validation/good` sets normal thresholds. Public defect labels and masks are read at evaluation. All lighting captures of one object or scene ID stay grouped.
 
+For each test patch embedding $z$, PatchCore-style scoring takes its nearest normal-bank distance $a(z)=\min_{m\in M}\lVert z-m\rVert_2$. Scores are bilinearly upsampled and Gaussian-smoothed with $\sigma=2$. For fusion, each branch is calibrated on normal validation pixels: $\hat a=\operatorname{clip}((a-q_{50})/(q_{99.5}-q_{50}),0,5)$, with denominator floored at $10^{-8}$. The two calibrated maps are averaged equally. Image scores receive separate validation calibration before equal averaging. DINOv2 maps use $\sigma=4$ smoothing before fusion. Public defect labels do not set these weights.
+
 ## Data
 
 This study uses only three of the eight [MVTec AD 2](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2) categories. The [data audit](results/data_audit.json) records:
@@ -35,6 +37,8 @@ This study uses only three of the eight [MVTec AD 2](https://www.mvtec.com/resea
 ## Changed-light results
 
 Values are equal-weight category macros. AU-PRO is computed on each method's resized grid using the same procedure. False alarms and misses use thresholds set on normal validation images. See the [method summary](results/summary/final_method_macro.csv) and [category results](results/summary/final_method_by_category.csv).
+
+Image AUROC measures normal-versus-defect image ranking independently of one alarm threshold. AU-PRO@5% FPR measures region overlap for pixel localization over a specified false-positive-rate range. False-alarm and miss rates use a fixed threshold selected on normal validation data and change when that threshold moves.
 
 | Method | Image AUROC ↑ | AU-PRO@5% FPR ↑ | False alarms ↓ | Misses ↓ |
 |---|---:|---:|---:|---:|
@@ -75,13 +79,19 @@ python -m pip install -r requirements.txt
 python scripts/audit_data.py
 python scripts/run_patchcore.py --variants raw --size 512 --preserve-aspect --bank-size 2048 --candidates-per-image 32 --out results/patchcore_new
 python scripts/run_anomalydino.py --out results/dino_new
+python scripts/run_normalized_fusion.py --pc-dir results/patchcore_new --dino-dir results/dino_new --out results/fusion_new
 python scripts/paired_bootstrap.py
+python -m unittest discover -s tests
 ```
 
-`run_normalized_fusion.py` reads the trained banks and full anomaly maps from both branches. The published `results/` contains metrics and configuration only, **not enough to rerun fusion alone**. Generate both full branch outputs first, then point `PC_DIR` and `DINO_DIR` in the script to them. Dataset images, banks, and maps are excluded due to size and data terms.
+`run_normalized_fusion.py` reads the trained banks and full anomaly maps from both branches. The published `results/` contains metrics and configuration only, **not enough to rerun fusion alone**. Generate both full branch outputs first, then point `--pc-dir` and `--dino-dir` to them. Dataset images, banks, and maps are excluded due to size and data terms. Saved local environment metadata lists Python 3.12.9, PyTorch 2.11.0+cu128, torchvision 0.26.0+cu128, NumPy 2.5.5, and anomalib 2.7.1; `requirements.txt` is not a lockfile.
 
 `paired_bootstrap.py` can recompute the reported paired intervals directly from the four published per-image `scores.csv` files. `run_few_normal_adapt.py` and `run_robust_sinkhorn.py` document the adaptation experiments; rerunning them still requires the dataset and PatchCore bank.
 
 ## Limits and source
 
 All scores use `test_public`, which was inspected during method development. Official private evaluation requires a complete eight-category submission; this study has no private score. Resized-grid AU-PRO is not identical to the official full-resolution private metric. Sheet Metal has only four public normal objects, making its false-alarm estimate unstable. Can remains unsolved; there was no production deployment. The [MVTec dataset page](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2) states CC BY-NC-SA 4.0 terms and disallows unlicensed commercial use. Images are not redistributed here.
+
+## Related projects and license
+
+[Cross-Machine](https://github.com/Jerry-ws/Cross-Machine) evaluates unseen machines; [Cross-Bearing](https://github.com/Jerry-ws/Cross-Bearing) evaluates new physical bearings. Original code is released under the [MIT License](LICENSE). MVTec AD 2 images remain under CC BY-NC-SA 4.0; MIT does not cover the source images.

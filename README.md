@@ -1,4 +1,4 @@
-# MVTec AD 2 — 換了光照，瑕疵還找得到嗎？
+# MVTec AD 2 — 跨光照工業影像異常偵測
 
 [English](README.en.md)
 
@@ -22,6 +22,8 @@ flowchart LR
 - **DINOv2 與融合：**另一支固定 DINOv2 ViT-S/14 patch 特徵。兩支分數與熱圖只用 `validation/good` 做 robust 校正，固定 0.5/0.5 融合；不拿 public defect 調每類權重。
 - **資料權限：**`train/good` 建特徵庫，`validation/good` 設正常門檻；`test_public` 的 defect label 與 mask 只在評分時讀。同一 object/scene ID 的不同光照成組，不能當作互不相關的 few-shot 樣本。
 
+PatchCore-style 對每個測試 patch 特徵 $z$ 計算與正常特徵庫 $M$ 的最近距離 $a(z)=\min_{m\in M}\lVert z-m\rVert_2$；將 patch 分數雙線性放大、再以 $\sigma=2$ 的 Gaussian 平滑成熱圖。融合時，各分支用正常 validation 熱圖像素的中位數 $q_{50}$ 與 $q_{99.5}-q_{50}$ 校正：$\hat a=\operatorname{clip}((a-q_{50})/(q_{99.5}-q_{50}),0,5)$，分母下限為 $10^{-8}$。兩張校正熱圖等權平均；影像分數另對各分支的 validation 影像分數做同樣校正後等權平均。DINOv2 熱圖在融合前使用 $\sigma=4$ 平滑。這些規則由正常 validation 固定，沒有用公開瑕疵標籤選融合權重。
+
 ## 資料
 
 本案只取 [MVTec AD 2](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2) 的三類，不宣稱完整八類成績。資料稽核記錄如下；[逐類稽核](results/data_audit.json)隨 repo 保留。
@@ -35,6 +37,8 @@ flowchart LR
 ## 新照明成果
 
 三類等權 macro；AU-PRO 在各方法的 resized grid 上以相同規則計算。誤報與漏檢使用正常 validation 設定的門檻。原始表見[方法總表](results/summary/final_method_macro.csv)與[各類結果](results/summary/final_method_by_category.csv)。
+
+Image AUROC 衡量正常與瑕疵影像的排序，與單一警報門檻無關。AU-PRO@5% FPR 衡量像素定位時，在指定假陽性率範圍內的區域重疊。誤報率和漏檢率則是在正常 validation 決定的固定門檻上計算，會隨門檻移動。
 
 | 方法 | Image AUROC ↑ | AU-PRO@5% FPR ↑ | 誤報率 ↓ | 漏檢率 ↓ |
 |---|---:|---:|---:|---:|
@@ -75,13 +79,19 @@ python -m pip install -r requirements.txt
 python scripts/audit_data.py
 python scripts/run_patchcore.py --variants raw --size 512 --preserve-aspect --bank-size 2048 --candidates-per-image 32 --out results/patchcore_new
 python scripts/run_anomalydino.py --out results/dino_new
+python scripts/run_normalized_fusion.py --pc-dir results/patchcore_new --dino-dir results/dino_new --out results/fusion_new
 python scripts/paired_bootstrap.py
+python -m unittest discover -s tests
 ```
 
-`run_normalized_fusion.py` 會讀兩支既有的模型 bank 與完整 anomaly maps；公開 repo 只留指標與設定檔，**不能只靠目前的 `results/` 重跑融合**。要重跑，先以兩支主程式產生完整輸出，再將程式中的 `PC_DIR`、`DINO_DIR` 指到新輸出。原始資料、bank、maps 因體積和授權未上傳。
+`run_normalized_fusion.py` 會讀兩支既有的模型 bank 與完整 anomaly maps；公開 repo 只留指標與設定檔，**不能只靠目前的 `results/` 重跑融合**。要重跑，先以兩支主程式產生完整輸出，再用上面的 `--pc-dir`、`--dino-dir` 指向新輸出。原始資料、bank、maps 因體積和授權未上傳。保存的本機環境紀錄為 Python 3.12.9、PyTorch 2.11.0+cu128、torchvision 0.26.0+cu128、NumPy 2.5.5、anomalib 2.7.1；`requirements.txt` 不是完整 lockfile。
 
 `paired_bootstrap.py` 可直接讀 repo 內四組逐圖 `scores.csv`，重算本文的配對信賴區間；另外保留 `run_few_normal_adapt.py` 和 `run_robust_sinkhorn.py` 對應適應實驗，重跑它們仍需資料與 PatchCore bank。
 
 ## 限制與來源
 
 所有數字來自 `test_public`，且 public test 在方法比較中已被檢視；官方 private 需完整八類提交，本案沒有 private 成績。AU-PRO 的 resized-grid 實作不等於官方 full-resolution private 指標。Sheet Metal 的 public 正常物件只有四個，誤報率很不穩；Can 仍未解決。沒有產線部署。[MVTec 官方頁面](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2)載明資料為 CC BY-NC-SA 4.0，禁止未授權商用，本 repo 不重發影像。
+
+## 相關專案與授權
+
+[Cross-Machine](https://github.com/Jerry-ws/Cross-Machine) 測試未見機台；[Cross-Bearing](https://github.com/Jerry-ws/Cross-Bearing) 測試新實體軸承。原創程式依 [MIT License](LICENSE) 發布；MVTec AD 2 影像仍受 CC BY-NC-SA 4.0 條款約束，MIT 不涵蓋原始影像。
