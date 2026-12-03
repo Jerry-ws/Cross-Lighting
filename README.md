@@ -4,27 +4,19 @@
 
 只用原照明的正常品訓練，到了另一種照明後，瑕疵可能比反光還不顯眼。這個實驗在 Can、Sheet Metal、Vial 三類上檢查影像異常分數、瑕疵定位，以及固定警報門檻的誤報和漏檢。最明確的改善來自保留物件長寬比與提高有效解析度；Can 仍是失敗類別。
 
-三類的保留長寬比 PatchCore-style 基準，image AUROC 從 0.654 提升至 0.797；這項比較同時增加了特徵庫容量，下文有拆開的消融。對工廠更直接的結果是 [Sheet Metal 警報研究](docs/sheet_metal.md)：融合模型 AUROC 0.958，固定門檻仍誤報 20% 的新照明正常影像。5-shot 校正把分組抽樣的平均誤報降至 10%，漏檢卻升至 15%；面對完全未見的照明條件，校正結果進一步退化。這些數字來自公開資料的不同協議，不代表產線表現。
+三類產品的實驗中，改用保留長寬比的影像，並擴大正常特徵庫後，影像 AUROC 從 0.654 提升到 0.797。AUROC 衡量模型能否把瑕疵品排在正常品前面，不是判對的百分比。下文分別列出影像形狀和特徵庫容量的影響。
+
+工廠還需要決定何時報警。[Sheet Metal 警報研究](docs/sheet_metal.md)的影像 AUROC 達 0.958，但在預先設定的門檻下，20 張新照明正常照片有 4 張被誤報。加入少量瑕疵樣本校正後，12 次分組測試的平均誤報率是 10%，漏檢率是 15%；遇到校正時完全沒見過的照明，結果又變差。這些是公開資料上的不同測試，不能當作產線成績，也不能直接視為同一批樣本的前後比較。
 
 ## 方法
 
-```mermaid
-flowchart LR
-    A[原照明 train/good] --> B[PatchCore-style 正常特徵庫]
-    A --> C[固定 DINOv2 正常特徵庫]
-    D[validation/good] --> E[正常分數校正與門檻]
-    B --> F[異常分數與熱圖]
-    C --> F
-    E --> F
-    F --> G[新照明 test_public 評估]
-```
+先讓模型看原照明下的正常品，記住正常外觀。新照片進來時，模型逐一檢查小區塊，找出與正常品差異較大的地方，形成異常熱圖，並給整張照片一個異常分數。這裡使用單一 WideResNet-50-2 建立有限大小的正常特徵庫，屬於 PatchCore-style 實作，並非官方的多模型版本。
 
-- **PatchCore-style：**以固定 WideResNet-50-2 抽特徵，從正常訓練圖建立有限大小的記憶庫，靠最近鄰距離找異常。此實作是單 backbone、有限 coreset 的基準，並非官方 ensemble。
-- **輸入形狀：**原先把每張圖壓成 `512×512`；改善版固定高 512、保留原長寬比，Can、Sheet Metal、Vial 分別約為 `512×1120`、`512×2048`、`512×384`。長條 Sheet Metal 不再被壓扁。
-- **DINOv2 與融合：**另一支固定 DINOv2 ViT-S/14 patch 特徵。兩支分數與熱圖只用 `validation/good` 做 robust 校正，固定 0.5/0.5 融合；不拿 public defect 調每類權重。
-- **資料權限：**`train/good` 建特徵庫，`validation/good` 設正常門檻；`test_public` 的 defect label 與 mask 只在評分時讀。同一 object/scene ID 的不同光照成組，不能當作互不相關的 few-shot 樣本。
+原先所有照片都縮成 512×512。改善版固定高度為 512，依產品原本比例調整寬度：Can 約 512×1120、Sheet Metal 約 512×2048、Vial 約 512×384。這能避免把長條形的 Sheet Metal 壓成正方形。
 
-PatchCore-style 對每個測試 patch 特徵 $z$ 計算與正常特徵庫 $M$ 的最近距離 $a(z)=\min_{m\in M}\lVert z-m\rVert_2$；將 patch 分數雙線性放大、再以 $\sigma=2$ 的 Gaussian 平滑成熱圖。融合時，各分支用正常 validation 熱圖像素的中位數 $q_{50}$ 與 $q_{99.5}-q_{50}$ 校正：$\hat a=\operatorname{clip}((a-q_{50})/(q_{99.5}-q_{50}),0,5)$，分母下限為 $10^{-8}$。兩張校正熱圖等權平均；影像分數另對各分支的 validation 影像分數做同樣校正後等權平均。DINOv2 熱圖在融合前使用 $\sigma=4$ 平滑。這些規則由正常 validation 固定，沒有用公開瑕疵標籤選融合權重。
+另用固定的 DINOv2 模型從不同角度檢查同一張照片。兩個模型的分數刻度不同，因此先用另一批正常照片調整刻度，再各取一半合併。熱圖會做輕微平滑，減少零碎雜點；影像分數和熱圖分開校正。合併比例和處理規則在評分前固定，沒有依照公開測試集的瑕疵答案逐類調整。
+
+資料分工也固定：train/good 用來建立正常特徵庫；validation/good 用來調整分數並設定報警門檻；test_public 的瑕疵標籤與位置標記只在最後評分時讀取。同一件產品在不同光照下拍的照片視為同一組，少量樣本實驗不把它們算成不同產品。
 
 ## 資料
 
@@ -44,23 +36,23 @@ Image AUROC 衡量正常與瑕疵影像的排序，與單一警報門檻無關�
 
 | 方法 | Image AUROC ↑ | AU-PRO@5% FPR ↑ | 誤報率 ↓ | 漏檢率 ↓ |
 |---|---:|---:|---:|---:|
-| Square PatchCore-style 512 | 0.654 | 0.263 | **13.9%** | 63.0% |
+| Square PatchCore-style 512 | 0.654 | 0.263 | 13.9% | 63.0% |
 | Train-only exposure augmentation | 0.694 | 0.294 | 24.4% | 46.7% |
 | 保留長寬比 PatchCore-style h512 | 0.797 | 0.387 | 27.2% | 39.6% |
 | 固定 DINOv2，sigma=4 | 0.758 | 0.408 | 25.6% | 41.8% |
-| 正常校正後等權融合 | **0.798** | **0.472** | 23.9% | **38.5%** |
+| 正常校正後等權融合 | 0.798 | 0.472 | 23.9% | 38.5% |
 
 ![原始與保留長寬比的比較](docs/img/direct_generalization_comparison.png)
 
-Square 到最佳 aspect 版本的 image AUROC 增加 0.143；按 object ID 成組 bootstrap 的 95% CI 是 **[+0.044, +0.251]**，見[配對表](results/summary/paired_bootstrap_square_vs_aspect.csv)。這不是只改一個 resize 開關：相同 1024 bank／每圖 16 候選時，保留比例使 AUROC `0.654 → 0.727`，AU-PRO `0.263 → 0.387`；再增至 2048 bank／32 候選才到 0.797，見[容量消融](results/summary/capacity_aspect_ablation_macro.csv)。
+Square 到最佳 aspect 版本的 image AUROC 增加 0.143；按 object ID 成組 bootstrap 的 95% CI 是 [+0.044, +0.251]，見[配對表](results/summary/paired_bootstrap_square_vs_aspect.csv)。這不是只改一個 resize 開關：相同 1024 bank／每圖 16 候選時，保留比例使 AUROC `0.654 → 0.727`，AU-PRO `0.263 → 0.387`；再增至 2048 bank／32 候選才到 0.797，見[容量消融](results/summary/capacity_aspect_ablation_macro.csv)。
 
 | 類別 | Square image AUROC | Aspect image AUROC | Aspect AU-PRO |
 |---|---:|---:|---:|
-| Can | 0.512 | **0.557** | 0.114 |
-| Sheet Metal | 0.740 | **0.887** | 0.350 |
-| Vial | 0.709 | **0.946** | 0.698 |
+| Can | 0.512 | 0.557 | 0.114 |
+| Sheet Metal | 0.740 | 0.887 | 0.350 |
+| Vial | 0.709 | 0.946 | 0.698 |
 
-Can 的細小瑕疵、包裝紋理與反光仍混在一起；0.557 是接近隨機排序的失敗結果。等權融合使 Sheet Metal 與 Vial 升到 0.905、0.959，Can 卻降至 **0.530**。融合對 macro AUROC 的配對差值只有 `+0.001 [-0.028, +0.032]`；它主要改善定位和整體警報取捨，不能宣稱提高 ranking 已得到統計支持。見[融合配對表](results/summary/paired_bootstrap_aspect_vs_fusion.csv)。
+Can 的細小瑕疵、包裝紋理與反光仍混在一起；0.557 是接近隨機排序的失敗結果。等權融合使 Sheet Metal 與 Vial 升到 0.905、0.959，Can 卻降至 0.530。融合對 macro AUROC 的配對差值只有 `+0.001 [-0.028, +0.032]`；它主要改善定位和整體警報取捨，不能宣稱提高 ranking 已得到統計支持。見[融合配對表](results/summary/paired_bootstrap_aspect_vs_fusion.csv)。
 
 等權 image-score 融合的逐類固定門檻結果如下。Can 的誤報與 Vial 的漏檢，都比 macro 平均更值得注意。
 
@@ -76,11 +68,11 @@ Can 的細小瑕疵、包裝紋理與反光仍混在一起；0.557 是接近隨�
 
 Aspect PatchCore 的 image ranking 固定後，門檻從 validation 95th percentile 改為 validation maximum，新照明誤報率 `27.2% → 14.4%`，漏檢率也從 `39.6% → 50.0%`；AUROC 仍是 0.797。這是警報成本交換，不是模型辨識能力提高。[操作點表](results/patchcore/operating_points_macro.csv)保留全部設定。
 
-Sheet Metal 的[後續研究](docs/sheet_metal.md)使用 **pixel-map 融合的最大值**作影像警報分數，與上表的 image-score 融合不同。該研究另行檢查固定門檻、少量瑕疵標籤校正，以及完全未見照明的留出測試；兩種融合分數不可直接當成同一操作點比較。
+Sheet Metal 的[後續研究](docs/sheet_metal.md)使用 pixel-map 融合的最大值作影像警報分數，與上表的 image-score 融合不同。該研究另行檢查固定門檻、少量瑕疵標籤校正，以及完全未見照明的留出測試；兩種融合分數不可直接當成同一操作點比較。
 
 ### 目標正常資料適應
 
-另從每類留一個 Target 正常 object ID 及其全部照明作適應，並從評估排除。於同一留出集，無適應 image AUROC 0.803、誤報率 25.8%；Target-normal memory 變成 0.794、16.1%，降低誤報但降低 ranking 並增加漏檢。MMD、DANN 受限仿射 adapter 與無適應幾乎一樣。另一次無標籤 Target 20% object-ID 的 robust Sinkhorn 實驗，配對新照明誤報率 `25.0% → 19.3%`，漏檢 `43.8% → 46.9%`。這些是**不同留出集**，只能各自與同表的 no-adapt 比，不可直接和上方完整 public 表相減。[Target-normal 表](results/adaptation/few_normal_macro.csv)及[Sinkhorn split](results/adaptation/robust_sinkhorn_split_manifest.json)可供查核。
+另從每類留一個 Target 正常 object ID 及其全部照明作適應，並從評估排除。於同一留出集，無適應 image AUROC 0.803、誤報率 25.8%；Target-normal memory 變成 0.794、16.1%，降低誤報但降低 ranking 並增加漏檢。MMD、DANN 受限仿射 adapter 與無適應幾乎一樣。另一次無標籤 Target 20% object-ID 的 robust Sinkhorn 實驗，配對新照明誤報率 `25.0% → 19.3%`，漏檢 `43.8% → 46.9%`。這些是不同留出集，只能各自與同表的 no-adapt 比，不可直接和上方完整 public 表相減。[Target-normal 表](results/adaptation/few_normal_macro.csv)及[Sinkhorn split](results/adaptation/robust_sinkhorn_split_manifest.json)可供查核。
 
 ## 重現
 
@@ -98,7 +90,7 @@ python scripts/paired_bootstrap.py
 python -m unittest discover -s tests
 ```
 
-`run_normalized_fusion.py` 會讀兩支既有的模型 bank 與完整 anomaly maps；公開 repo 只留指標與設定檔，**不能只靠目前的 `results/` 重跑融合**。要重跑，先以兩支主程式產生完整輸出，再用上面的 `--pc-dir`、`--dino-dir` 指向新輸出。原始資料、bank、maps 因體積和授權未上傳。保存的本機環境紀錄為 Python 3.12.9、PyTorch 2.11.0+cu128、torchvision 0.26.0+cu128、NumPy 2.5.5、anomalib 2.7.1；`requirements.txt` 不是完整 lockfile。
+`run_normalized_fusion.py` 會讀兩支既有的模型 bank 與完整 anomaly maps；公開 repo 只留指標與設定檔，不能只靠目前的 `results/` 重跑融合。要重跑，先以兩支主程式產生完整輸出，再用上面的 `--pc-dir`、`--dino-dir` 指向新輸出。原始資料、bank、maps 因體積和授權未上傳。保存的本機環境紀錄為 Python 3.12.9、PyTorch 2.11.0+cu128、torchvision 0.26.0+cu128、NumPy 2.5.5、anomalib 2.7.1；`requirements.txt` 不是完整 lockfile。
 
 `paired_bootstrap.py` 可直接讀 repo 內四組逐圖 `scores.csv`，重算本文的配對信賴區間；另外保留 `run_few_normal_adapt.py` 和 `run_robust_sinkhorn.py` 對應適應實驗，重跑它們仍需資料與 PatchCore bank。
 

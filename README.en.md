@@ -4,27 +4,19 @@
 
 A detector trained only on normal images under the original lighting can mistake reflections for defects or miss subtle defects under another light. This study measures image ranking, localization, false alarms, and misses for Can, Sheet Metal, and Vial. Preserving aspect ratio and effective resolution makes the clearest difference, while Can remains a failure case.
 
-Across the three categories, the aspect-preserving PatchCore-style baseline raises image AUROC from 0.654 to 0.797; this comparison also increases feature-bank capacity, which is separated in the ablation below. The [Sheet Metal operating-point study](docs/sheet_metal.en.md) addresses a more practical question: its fused model reaches 0.958 AUROC yet flags 20% of changed-light normal images at the fixed threshold. Five-shot calibration reduces mean false alarms to 10% across grouped resamples, at 15% misses, and degrades further on completely unseen lighting. These are different public-data protocols, not production performance.
+Across three product categories, preserving image proportions and expanding the normal feature bank raises image AUROC from 0.654 to 0.797. AUROC measures how well the model ranks defects above normal images; it is not the percentage of correct decisions. The ablation below separates the effects of image shape and bank capacity.
+
+A factory also needs an alarm threshold. In the [Sheet Metal alarm study](docs/sheet_metal.en.md), image AUROC reaches 0.958, yet the preset threshold falsely flags 4 of 20 changed-light normal images. With a few labeled defect scenes for calibration, 12 grouped tests average 10% false alarms and 15% misses. Performance worsens when the test lighting was entirely absent during calibration. These public-data tests use different protocols, are not production results, and are not a direct before-and-after comparison on one matched sample.
 
 ## Method
 
-```mermaid
-flowchart LR
-    A[Original-light train/good] --> B[PatchCore-style normal bank]
-    A --> C[Frozen DINOv2 normal bank]
-    D[validation/good] --> E[Normal-score calibration and threshold]
-    B --> F[Anomaly score and map]
-    C --> F
-    E --> F
-    F --> G[Changed-light test_public evaluation]
-```
+The model first records what normal products look like under the original lighting. For a new image, it checks small regions against those normal examples, produces a map of suspicious areas, and assigns an image-level anomaly score. This PatchCore-style implementation uses one frozen WideResNet-50-2 and a limited normal feature bank; it is not the official multi-model ensemble.
 
-- **PatchCore-style:** a frozen WideResNet-50-2 builds a finite normal feature bank; nearest-neighbor distance yields anomaly scores. This single-backbone, finite-coreset implementation is not the official ensemble.
-- **Input geometry:** the square baseline resizes everything to `512×512`. The aspect version fixes height at 512 while retaining width: about `512×1120` for Can, `512×2048` for Sheet Metal, and `512×384` for Vial.
-- **DINOv2 and fusion:** a second frozen ViT-S/14 branch scores patches. Both scores and maps are calibrated using only `validation/good` and then combined at fixed 0.5/0.5 weights. Public defect labels do not select per-category fusion weights.
-- **Data access:** `train/good` builds the normal bank; `validation/good` sets normal thresholds. Public defect labels and masks are read at evaluation. All lighting captures of one object or scene ID stay grouped.
+The original version resizes every image to 512×512. The revised version fixes the height at 512 and keeps each product's proportions: approximately 512×1120 for Can, 512×2048 for Sheet Metal, and 512×384 for Vial. The long Sheet Metal product is no longer squeezed into a square.
 
-For each test patch embedding $z$, PatchCore-style scoring takes its nearest normal-bank distance $a(z)=\min_{m\in M}\lVert z-m\rVert_2$. Scores are bilinearly upsampled and Gaussian-smoothed with $\sigma=2$. For fusion, each branch is calibrated on normal validation pixels: $\hat a=\operatorname{clip}((a-q_{50})/(q_{99.5}-q_{50}),0,5)$, with denominator floored at $10^{-8}$. The two calibrated maps are averaged equally. Image scores receive separate validation calibration before equal averaging. DINOv2 maps use $\sigma=4$ smoothing before fusion. Public defect labels do not set these weights.
+A frozen DINOv2 model examines the same image through a second set of features. Because the two models produce scores on different scales, a separate set of normal images sets their scales before they are averaged equally. Their anomaly maps are lightly smoothed to reduce scattered noise. Image scores and maps are calibrated separately. The combination rules are fixed before evaluation; public defect labels do not set category-specific weights.
+
+The data roles are fixed: train/good builds the normal feature bank; validation/good sets score scales and alarm thresholds; test_public defect labels and masks are read only for final evaluation. Different lighting captures of the same product remain in one group and are not counted as separate few-shot examples.
 
 ## Data
 
@@ -44,23 +36,23 @@ Image AUROC measures normal-versus-defect image ranking independently of one ala
 
 | Method | Image AUROC ↑ | AU-PRO@5% FPR ↑ | False alarms ↓ | Misses ↓ |
 |---|---:|---:|---:|---:|
-| Square PatchCore-style 512 | 0.654 | 0.263 | **13.9%** | 63.0% |
+| Square PatchCore-style 512 | 0.654 | 0.263 | 13.9% | 63.0% |
 | Train-only exposure augmentation | 0.694 | 0.294 | 24.4% | 46.7% |
 | Aspect-preserving PatchCore-style h512 | 0.797 | 0.387 | 27.2% | 39.6% |
 | Frozen DINOv2, sigma=4 | 0.758 | 0.408 | 25.6% | 41.8% |
-| Normal-calibrated equal fusion | **0.798** | **0.472** | 23.9% | **38.5%** |
+| Normal-calibrated equal fusion | 0.798 | 0.472 | 23.9% | 38.5% |
 
 ![Square versus aspect-preserving input](docs/img/direct_generalization_comparison.png)
 
-From square to the best aspect version, image AUROC rises by 0.143. An object-ID clustered bootstrap gives a 95% interval of **[+0.044, +0.251]** in the [paired results](results/summary/paired_bootstrap_square_vs_aspect.csv). This comparison changes more than resizing: at the same 1,024-bank / 16-candidates-per-image capacity, aspect preservation raises AUROC `0.654 → 0.727` and AU-PRO `0.263 → 0.387`; increasing the bank to 2,048 and candidates to 32 brings AUROC to 0.797. See the [capacity ablation](results/summary/capacity_aspect_ablation_macro.csv).
+From square to the best aspect version, image AUROC rises by 0.143. An object-ID clustered bootstrap gives a 95% interval of [+0.044, +0.251] in the [paired results](results/summary/paired_bootstrap_square_vs_aspect.csv). This comparison changes more than resizing: at the same 1,024-bank / 16-candidates-per-image capacity, aspect preservation raises AUROC `0.654 → 0.727` and AU-PRO `0.263 → 0.387`; increasing the bank to 2,048 and candidates to 32 brings AUROC to 0.797. See the [capacity ablation](results/summary/capacity_aspect_ablation_macro.csv).
 
 | Category | Square image AUROC | Aspect image AUROC | Aspect AU-PRO |
 |---|---:|---:|---:|
-| Can | 0.512 | **0.557** | 0.114 |
-| Sheet Metal | 0.740 | **0.887** | 0.350 |
-| Vial | 0.709 | **0.946** | 0.698 |
+| Can | 0.512 | 0.557 | 0.114 |
+| Sheet Metal | 0.740 | 0.887 | 0.350 |
+| Vial | 0.709 | 0.946 | 0.698 |
 
-Small Can defects compete with print texture and reflections. Its 0.557 image AUROC is a weak result. Equal fusion raises Sheet Metal and Vial to 0.905 and 0.959, but lowers Can to **0.530**. The paired macro AUROC difference from aspect PatchCore is only `+0.001 [-0.028, +0.032]`; fusion mainly changes localization and alarm tradeoffs, without strong evidence of a ranking gain. See the [fusion paired results](results/summary/paired_bootstrap_aspect_vs_fusion.csv).
+Small Can defects compete with print texture and reflections. Its 0.557 image AUROC is a weak result. Equal fusion raises Sheet Metal and Vial to 0.905 and 0.959, but lowers Can to 0.530. The paired macro AUROC difference from aspect PatchCore is only `+0.001 [-0.028, +0.032]`; fusion mainly changes localization and alarm tradeoffs, without strong evidence of a ranking gain. See the [fusion paired results](results/summary/paired_bootstrap_aspect_vs_fusion.csv).
 
 At the fixed threshold, the equal image-score fusion has these category-level results. Can's false alarms and Vial's misses matter more than the macro alone suggests.
 
@@ -76,7 +68,7 @@ At the fixed threshold, the equal image-score fusion has these category-level re
 
 Keeping aspect PatchCore's scores fixed but changing the threshold from the validation 95th percentile to the validation maximum reduces changed-light false alarms from `27.2% → 14.4%` and raises misses from `39.6% → 50.0%`. Image AUROC stays 0.797. The [operating-point table](results/patchcore/operating_points_macro.csv) records both choices.
 
-The later [Sheet Metal study](docs/sheet_metal.en.md) uses the **maximum of the fused pixel map** as its image alarm score, whereas the table above uses image-score fusion. It separately tests the fixed threshold, limited defect-label calibration, and held-out lighting conditions. The two fusion scores are different operating points.
+The later [Sheet Metal study](docs/sheet_metal.en.md) uses the maximum of the fused pixel map as its image alarm score, whereas the table above uses image-score fusion. It separately tests the fixed threshold, limited defect-label calibration, and held-out lighting conditions. The two fusion scores are different operating points.
 
 ### Target-normal adaptation
 
@@ -98,7 +90,7 @@ python scripts/paired_bootstrap.py
 python -m unittest discover -s tests
 ```
 
-`run_normalized_fusion.py` reads the trained banks and full anomaly maps from both branches. The published `results/` contains metrics and configuration only, **not enough to rerun fusion alone**. Generate both full branch outputs first, then point `--pc-dir` and `--dino-dir` to them. Dataset images, banks, and maps are excluded due to size and data terms. Saved local environment metadata lists Python 3.12.9, PyTorch 2.11.0+cu128, torchvision 0.26.0+cu128, NumPy 2.5.5, and anomalib 2.7.1; `requirements.txt` is not a lockfile.
+`run_normalized_fusion.py` reads the trained banks and full anomaly maps from both branches. The published `results/` contains metrics and configuration only, not enough to rerun fusion alone. Generate both full branch outputs first, then point `--pc-dir` and `--dino-dir` to them. Dataset images, banks, and maps are excluded due to size and data terms. Saved local environment metadata lists Python 3.12.9, PyTorch 2.11.0+cu128, torchvision 0.26.0+cu128, NumPy 2.5.5, and anomalib 2.7.1; `requirements.txt` is not a lockfile.
 
 `paired_bootstrap.py` can recompute the reported paired intervals directly from the four published per-image `scores.csv` files. `run_few_normal_adapt.py` and `run_robust_sinkhorn.py` document the adaptation experiments; rerunning them still requires the dataset and PatchCore bank.
 
