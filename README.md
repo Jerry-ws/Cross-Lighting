@@ -4,6 +4,8 @@
 
 只用原照明的正常品訓練，到了另一種照明後，瑕疵可能比反光還不顯眼。這個實驗在 Can、Sheet Metal、Vial 三類上檢查影像異常分數、瑕疵定位，以及固定警報門檻的誤報和漏檢。最明確的改善來自保留物件長寬比與提高有效解析度；Can 仍是失敗類別。
 
+三類的保留長寬比 PatchCore-style 基準，image AUROC 從 0.654 提升至 0.797；這項比較同時增加了特徵庫容量，下文有拆開的消融。對工廠更直接的結果是 [Sheet Metal 警報研究](docs/sheet_metal.md)：融合模型 AUROC 0.958，固定門檻仍誤報 20% 的新照明正常影像。5-shot 校正把分組抽樣的平均誤報降至 10%，漏檢卻升至 15%；面對完全未見的照明條件，校正結果進一步退化。這些數字來自公開資料的不同協議，不代表產線表現。
+
 ## 方法
 
 ```mermaid
@@ -60,11 +62,21 @@ Square 到最佳 aspect 版本的 image AUROC 增加 0.143；按 object ID 成�
 
 Can 的細小瑕疵、包裝紋理與反光仍混在一起；0.557 是接近隨機排序的失敗結果。等權融合使 Sheet Metal 與 Vial 升到 0.905、0.959，Can 卻降至 **0.530**。融合對 macro AUROC 的配對差值只有 `+0.001 [-0.028, +0.032]`；它主要改善定位和整體警報取捨，不能宣稱提高 ranking 已得到統計支持。見[融合配對表](results/summary/paired_bootstrap_aspect_vs_fusion.csv)。
 
+等權 image-score 融合的逐類固定門檻結果如下。Can 的誤報與 Vial 的漏檢，都比 macro 平均更值得注意。
+
+| 類別 | Image AUROC | 誤報率 | 漏檢率 | Public 正常物件數 |
+|---|---:|---:|---:|---:|
+| Can | 0.530 | 46.7% | 44.0% | 12 |
+| Sheet Metal | 0.905 | 25.0% | 16.0% | 4 |
+| Vial | 0.959 | 0% | 55.6% | 5 |
+
 ![五種方法的跨類比較](docs/img/final_cross_method_comparison.png)
 
 ### AUROC 之外的警報門檻
 
 Aspect PatchCore 的 image ranking 固定後，門檻從 validation 95th percentile 改為 validation maximum，新照明誤報率 `27.2% → 14.4%`，漏檢率也從 `39.6% → 50.0%`；AUROC 仍是 0.797。這是警報成本交換，不是模型辨識能力提高。[操作點表](results/patchcore/operating_points_macro.csv)保留全部設定。
+
+Sheet Metal 的[後續研究](docs/sheet_metal.md)使用 **pixel-map 融合的最大值**作影像警報分數，與上表的 image-score 融合不同。該研究另行檢查固定門檻、少量瑕疵標籤校正，以及完全未見照明的留出測試；兩種融合分數不可直接當成同一操作點比較。
 
 ### 目標正常資料適應
 
@@ -72,7 +84,9 @@ Aspect PatchCore 的 image ranking 固定後，門檻從 validation 95th percent
 
 ## 重現
 
-從官方頁面取得 Can、Sheet Metal、Vial，放在 `data/<category>/train/good`、`validation/good`、`test_public/...`。執行環境曾使用 Windows、Python 3.12、RTX 4090；CUDA/PyTorch 應依本機安裝。WideResNet 與 DINOv2 權重、DINOv2 原始程式須由原發布者取得並放於 `weights/`，不隨 repo 分發。
+從官方頁面取得 Can、Sheet Metal、Vial，將原有檔名及目錄結構放在 `data/<category>/train/good/`、`validation/good/`、`test_public/good/`、`test_public/bad/` 與 `test_public/ground_truth/bad/`。執行環境曾使用 Windows、Python 3.12、RTX 4090；CUDA/PyTorch 應依本機安裝。
+
+PatchCore 腳本預期 `weights/wide_resnet50_2_imagenet1k_v2.pth`，內容是 [TorchVision `Wide_ResNet50_2_Weights.IMAGENET1K_V2`](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.wide_resnet50_2.html) 的 `state_dict`。DINO 腳本預期 [facebookresearch/dinov2](https://github.com/facebookresearch/dinov2) 原始碼在 `weights/torchhub/hub/facebookresearch_dinov2_main/`；其 `torch.hub.load(..., pretrained=True)` 會使用原發布者的 ViT-S/14 權重，快取由腳本設在 `weights/torchhub/`。兩者均不隨 repo 分發。第一次取得權重需連網；請核對所用版本與保存的[執行設定](results/dino/config.json)。
 
 ```bash
 python -m pip install -r requirements.txt
@@ -88,9 +102,18 @@ python -m unittest discover -s tests
 
 `paired_bootstrap.py` 可直接讀 repo 內四組逐圖 `scores.csv`，重算本文的配對信賴區間；另外保留 `run_few_normal_adapt.py` 和 `run_robust_sinkhorn.py` 對應適應實驗，重跑它們仍需資料與 PatchCore bank。
 
+若只要核對已公開的表格、Sheet Metal 混淆矩陣與分組切分，不必下載影像或權重：
+
+```bash
+python scripts/verify_published_results.py
+python -m unittest discover -s tests
+```
+
 ## 限制與來源
 
 所有數字來自 `test_public`，且 public test 在方法比較中已被檢視；官方 private 需完整八類提交，本案沒有 private 成績。AU-PRO 的 resized-grid 實作不等於官方 full-resolution private 指標。Sheet Metal 的 public 正常物件只有四個，誤報率很不穩；Can 仍未解決。沒有產線部署。[MVTec 官方頁面](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2)載明資料為 CC BY-NC-SA 4.0，禁止未授權商用，本 repo 不重發影像。
+
+Sheet Metal 的順序推論估計約 0.226 秒／張、峰值 CUDA 約 2.81 GB；數值不包含相機擷取、傳輸或現場分揀。導入前仍需更多獨立正常物件設定門檻、鎖定後的未探索測試，以及產線節拍與成本驗證。[運算紀錄](results/fusion/costs.csv)。
 
 ## 相關專案與授權
 

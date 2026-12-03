@@ -4,6 +4,8 @@
 
 A detector trained only on normal images under the original lighting can mistake reflections for defects or miss subtle defects under another light. This study measures image ranking, localization, false alarms, and misses for Can, Sheet Metal, and Vial. Preserving aspect ratio and effective resolution makes the clearest difference, while Can remains a failure case.
 
+Across the three categories, the aspect-preserving PatchCore-style baseline raises image AUROC from 0.654 to 0.797; this comparison also increases feature-bank capacity, which is separated in the ablation below. The [Sheet Metal operating-point study](docs/sheet_metal.en.md) addresses a more practical question: its fused model reaches 0.958 AUROC yet flags 20% of changed-light normal images at the fixed threshold. Five-shot calibration reduces mean false alarms to 10% across grouped resamples, at 15% misses, and degrades further on completely unseen lighting. These are different public-data protocols, not production performance.
+
 ## Method
 
 ```mermaid
@@ -60,11 +62,21 @@ From square to the best aspect version, image AUROC rises by 0.143. An object-ID
 
 Small Can defects compete with print texture and reflections. Its 0.557 image AUROC is a weak result. Equal fusion raises Sheet Metal and Vial to 0.905 and 0.959, but lowers Can to **0.530**. The paired macro AUROC difference from aspect PatchCore is only `+0.001 [-0.028, +0.032]`; fusion mainly changes localization and alarm tradeoffs, without strong evidence of a ranking gain. See the [fusion paired results](results/summary/paired_bootstrap_aspect_vs_fusion.csv).
 
+At the fixed threshold, the equal image-score fusion has these category-level results. Can's false alarms and Vial's misses matter more than the macro alone suggests.
+
+| Category | Image AUROC | False alarms | Misses | Public normal objects |
+|---|---:|---:|---:|---:|
+| Can | 0.530 | 46.7% | 44.0% | 12 |
+| Sheet Metal | 0.905 | 25.0% | 16.0% | 4 |
+| Vial | 0.959 | 0% | 55.6% | 5 |
+
 ![Cross-method results](docs/img/final_cross_method_comparison.png)
 
 ### Alarm threshold versus AUROC
 
 Keeping aspect PatchCore's scores fixed but changing the threshold from the validation 95th percentile to the validation maximum reduces changed-light false alarms from `27.2% → 14.4%` and raises misses from `39.6% → 50.0%`. Image AUROC stays 0.797. The [operating-point table](results/patchcore/operating_points_macro.csv) records both choices.
+
+The later [Sheet Metal study](docs/sheet_metal.en.md) uses the **maximum of the fused pixel map** as its image alarm score, whereas the table above uses image-score fusion. It separately tests the fixed threshold, limited defect-label calibration, and held-out lighting conditions. The two fusion scores are different operating points.
 
 ### Target-normal adaptation
 
@@ -72,7 +84,9 @@ In a separate grouped split, one target normal object ID per category and all it
 
 ## Reproduce
 
-Obtain Can, Sheet Metal, and Vial from the official site and place them under `data/<category>/train/good`, `validation/good`, and `test_public/...`. The completed runs used Windows, Python 3.12, and an RTX 4090; install a PyTorch build suitable for your hardware. Obtain WideResNet and DINOv2 code and weights from their publishers and place them under `weights/`; they are not redistributed here.
+Obtain Can, Sheet Metal, and Vial from the official site, retaining filenames under `data/<category>/train/good/`, `validation/good/`, `test_public/good/`, `test_public/bad/`, and `test_public/ground_truth/bad/`. The completed runs used Windows, Python 3.12, and an RTX 4090; install a PyTorch build suitable for your hardware.
+
+The PatchCore script expects `weights/wide_resnet50_2_imagenet1k_v2.pth`, containing the `state_dict` for [TorchVision `Wide_ResNet50_2_Weights.IMAGENET1K_V2`](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.wide_resnet50_2.html). The DINO script expects the [facebookresearch/dinov2](https://github.com/facebookresearch/dinov2) source at `weights/torchhub/hub/facebookresearch_dinov2_main/`; `torch.hub.load(..., pretrained=True)` uses the publisher's ViT-S/14 weights and caches them under `weights/torchhub/`. Neither is redistributed. Initial weight retrieval needs network access; compare versions with the saved [run configuration](results/dino/config.json).
 
 ```bash
 python -m pip install -r requirements.txt
@@ -88,9 +102,18 @@ python -m unittest discover -s tests
 
 `paired_bootstrap.py` can recompute the reported paired intervals directly from the four published per-image `scores.csv` files. `run_few_normal_adapt.py` and `run_robust_sinkhorn.py` document the adaptation experiments; rerunning them still requires the dataset and PatchCore bank.
 
+To check the published tables, Sheet Metal confusion counts, and grouped splits without images or weights:
+
+```bash
+python scripts/verify_published_results.py
+python -m unittest discover -s tests
+```
+
 ## Limits and source
 
 All scores use `test_public`, which was inspected during method development. Official private evaluation requires a complete eight-category submission; this study has no private score. Resized-grid AU-PRO is not identical to the official full-resolution private metric. Sheet Metal has only four public normal objects, making its false-alarm estimate unstable. Can remains unsolved; there was no production deployment. The [MVTec dataset page](https://www.mvtec.com/research-teaching/datasets/mvtec-ad-2) states CC BY-NC-SA 4.0 terms and disallows unlicensed commercial use. Images are not redistributed here.
+
+Estimated sequential inference for Sheet Metal is 0.226 seconds per image with about 2.81 GB peak CUDA memory. This excludes camera acquisition, transfer, and sorting. Deployment would require more independent normal objects for threshold calibration, an untouched evaluation set, and line-rate and error-cost measurements. See the [compute records](results/fusion/costs.csv).
 
 ## Related projects and license
 

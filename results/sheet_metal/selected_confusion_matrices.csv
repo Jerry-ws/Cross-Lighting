@@ -1,0 +1,3 @@
+method,tn,fp,fn,tp,unit
+0-shot champion,16,4,5,70,95 images
+"5-shot map head, 12 folds",108,12,63,357,pooled fold predictions (overlapping resamples)

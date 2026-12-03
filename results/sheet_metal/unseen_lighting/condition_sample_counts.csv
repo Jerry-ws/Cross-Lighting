@@ -1,0 +1,11 @@
+condition,label_bad,n_images,n_scene_or_object_ids
+overexposed,0,4,4
+overexposed,1,15,15
+shift_1,0,4,4
+shift_1,1,15,15
+shift_2,0,4,4
+shift_2,1,15,15
+shift_3,0,4,4
+shift_3,1,15,15
+underexposed,0,4,4
+underexposed,1,15,15

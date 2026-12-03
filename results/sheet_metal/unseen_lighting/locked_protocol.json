@@ -1,0 +1,45 @@
+{
+  "created_before_fold_aggregation": true,
+  "conditions": [
+    "overexposed",
+    "shift_1",
+    "shift_2",
+    "shift_3",
+    "underexposed"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "zero_shot": {
+    "model": "frozen aspect high-resolution PatchCore + AnomalyDINO",
+    "fusion": "equal pixel-map fusion",
+    "threshold": "unchanged source-normal threshold",
+    "meaning": "condition-wise stress test only; no retraining or target calibration"
+  },
+  "five_shot": {
+    "model": "existing map-summary MLP head",
+    "loss": "Focal + 0.25 * pairwise ranking",
+    "margin": 0.25,
+    "normal_fp_penalty": 0,
+    "threshold": "validation FPR <= 10%, then minimum validation FNR",
+    "unknown_condition_encoding": "all-zero condition one-hot; global support-normal offset",
+    "support_defect_scenes": 5,
+    "validation_defect_scenes": 3,
+    "test_defect_scenes": 7,
+    "support_normal_objects": 1,
+    "validation_normal_objects": 1,
+    "test_normal_objects": 2,
+    "warning": "Each test fold has only two normals, so fold FPR resolution is 50%."
+  }
+}
